@@ -1,6 +1,7 @@
 
 import 'json_utils.dart';
 import 'miniapp_permission.dart';
+import 'share_declaration.dart';
 
 class MiniappMetadata {
   const MiniappMetadata({
@@ -13,6 +14,7 @@ class MiniappMetadata {
     this.icon = '',
     this.permissionIds = const <String>[],
     this.minFrameworkVersion = '',
+    this.share,
   });
 
   /// 包内文件名（约定）
@@ -35,6 +37,9 @@ class MiniappMetadata {
 
   /// 要求的最低宿主框架版本；空 = 不限
   final String minFrameworkVersion;
+
+  /// 能接收哪些系统分享；null = 不出现在「用小程序打开」列表里
+  final ShareDeclaration? share;
 
   /// 能识别成受控权限的那些声明
   List<MiniappPermission> get declaredPermissions => permissionIds
@@ -75,6 +80,7 @@ class MiniappMetadata {
           .where((String value) => value.isNotEmpty)
           .toList(growable: false),
       minFrameworkVersion: asString(json['minFrameworkVersion']).trim(),
+      share: ShareDeclaration.parse(json['share']),
     );
   }
 
@@ -89,6 +95,7 @@ class MiniappMetadata {
     if (permissionIds.isNotEmpty) 'permissions': permissionIds,
     if (minFrameworkVersion.isNotEmpty)
       'minFrameworkVersion': minFrameworkVersion,
+    if (share != null && share!.enabled) 'share': share!.toJson(),
   };
 }
 

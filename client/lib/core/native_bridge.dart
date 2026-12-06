@@ -1,4 +1,7 @@
 
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
@@ -77,6 +80,35 @@ class NativeBridge {
   /// 是否支持（只有 Android 走平台通道；其它平台一律 false，调用方要降级）
   static bool get isSupported =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  static VoidCallback? _onShareSignal;
+  static bool _shareHandlerInstalled = false;
+
+  /// 宿主在热启动时发来「有分享内容」的信号。
+  static void setShareSignalHandler(VoidCallback? handler) {
+    _onShareSignal = handler;
+    if (!isSupported || _shareHandlerInstalled) return;
+    _shareHandlerInstalled = true;
+    channel.setMethodCallHandler((MethodCall call) async {
+      if (call.method == 'shareAvailable') _onShareSignal?.call();
+      return null;
+    });
+  }
+
+  /// 取走系统分享进来的内容（一次性）；没有或解析失败返回 null。
+  static Future<Map<String, dynamic>?> takeShareIntent() async {
+    if (!isSupported) return null;
+    try {
+      final String? raw = await channel.invokeMethod<String>('takeShareIntent');
+      if (raw == null || raw.isEmpty) return null;
+      final Object? decoded = jsonDecode(raw);
+      if (decoded is! Map) return null;
+      return Map<String, dynamic>.from(decoded);
+    } catch (e) {
+      lemonLog('NativeBridge', '读取分享内容失败：$e');
+      return null;
+    }
+  }
 
   /// 取媒体音量；失败或不支持返回 null
   static Future<VolumeInfo?> getVolume() async {

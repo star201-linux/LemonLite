@@ -204,6 +204,10 @@ class BridgeApi {
       switch (method) {
         case 'getSystemInfo':
           return await getSystemInfo();
+        case 'shareCurrent':
+          return session?.sharePayload?.toJs(appId: appId) ??
+              <String, dynamic>{'mimeType': '', 'files': <Object>[]};
+
         case 'getTheme':
           return await getTheme();
         case 'setTitle':

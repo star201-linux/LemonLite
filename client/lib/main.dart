@@ -12,6 +12,7 @@ import 'data/services/download_service.dart';
 import 'data/services/market_cache_service.dart';
 import 'data/services/permission_service.dart';
 import 'data/services/settings_service.dart';
+import 'data/services/share_intake.dart';
 import 'pages/miniapp/miniapp_window.dart';
 
 Future<void> main() async {
@@ -71,4 +72,7 @@ Future<void> main() async {
   lemonLog('main', '启动 ${AppInfo.versionLabel}，服务器：${settings.serverUrl}');
 
   runApp(LemonLiteApp(settings: settings));
+
+  // 首帧之后接管系统分享：冷启动时先取暂存，热启动时等原生发信号
+  ShareIntake.instance.start();
 }

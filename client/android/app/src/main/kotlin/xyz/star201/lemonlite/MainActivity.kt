@@ -63,6 +63,8 @@ open class MainActivity : FlutterActivity() {
     /** 是否因为数据目录锁冲突而启用了独立的 WebView 数据目录（Dart 侧启动时会查询并写日志）。 */
     private var webviewSuffixApplied = false
 
+    private var nativeChannel: MethodChannel? = null
+
     private var downloadBridge: DownloadBridge? = null
 
     /** 蓝牙 / NFC 原生桥。与下载桥同理：各自一个通道，生命周期跟 Activity 对齐。 */
@@ -139,11 +141,21 @@ open class MainActivity : FlutterActivity() {
         }
     }
 
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        // 热启动：分享是在宿主已经运行的时候发生的，通知 Flutter 去取
+        if (ShareInbox.hasPending()) {
+            nativeChannel?.invokeMethod("shareAvailable", null)
+        }
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
 
-        val nativeChannel =
+        val channel =
             MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL_NAME)
+        nativeChannel = channel
         // 下载通道：目标目录是公共「下载」目录，落盘交给系统 DownloadManager。
         DownloadBridge(this).also {
             it.attach(flutterEngine.dartExecutor.binaryMessenger)
@@ -158,7 +170,7 @@ open class MainActivity : FlutterActivity() {
             nfcBridge = it
         }
 
-        nativeChannel.setMethodCallHandler { call, result ->
+        channel.setMethodCallHandler { call, result ->
             runOnUiThread {
                 try {
                     handleNativeCall(call, result)
@@ -249,6 +261,9 @@ open class MainActivity : FlutterActivity() {
             // 启动预检的结果：Dart 侧启动时会查询并写进日志，
             // 这样导出的日志里能看出「这次是走了独立数据目录启动的」。
             "getWebviewPreflight" -> result.success(webviewSuffixApplied)
+
+            // 系统分享进来时由 ShareTargetActivity 暂存，Flutter 起来后取走
+            "takeShareIntent" -> result.success(ShareInbox.consume())
 
             "makeReadable" -> {
                 val path = call.argument<String>("path") ?: ""

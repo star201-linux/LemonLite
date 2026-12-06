@@ -7,9 +7,11 @@ import '../../core/globals.dart';
 import '../../core/native_bridge.dart';
 import '../../data/models/miniapp_permission.dart';
 import '../../data/models/miniapp_session.dart';
+import '../../data/models/share_payload.dart';
 import '../../data/services/icon_cache_service.dart';
 import '../../data/services/installed_app_info.dart';
 import '../../data/services/miniapp_package_service.dart';
+import '../../data/services/share_target_service.dart';
 import '../../data/services/application_registry.dart';
 import '../../theme/app_theme.dart';
 import 'miniapp_page.dart';
@@ -65,9 +67,21 @@ class MiniappHost extends ChangeNotifier {
     String? iconUrl,
     bool isTransient = false,
     List<MiniappPermission> declaredPermissions = const <MiniappPermission>[],
+    SharePayload? share,
   }) async {
     final MiniappSession? existing = _sessionOf(appId);
     if (existing != null) {
+      if (share != null) {
+        final String oldToken = existing.sharePayload?.token ?? '';
+        existing.applyShare(share);
+        if (oldToken.isNotEmpty && oldToken != share.token) {
+          unawaited(ShareTargetService.instance.discard(appId, oldToken));
+        }
+        existing.onEvent?.call(
+          'share:incoming',
+          share.toJs(appId: appId),
+        );
+      }
       await foreground(appId);
       return existing;
     }
@@ -80,6 +94,7 @@ class MiniappHost extends ChangeNotifier {
       iconUrl: iconUrl,
       isTransient: isTransient,
       declaredPermissions: declaredPermissions,
+      sharePayload: share,
     );
     session.bindTitleListener(() {
       notifyListeners();
@@ -198,6 +213,12 @@ class MiniappHost extends ChangeNotifier {
     );
     if (index < 0) return;
     final MiniappSession session = _sessions.removeAt(index);
+    final SharePayload? share = session.sharePayload;
+    if (share != null && share.token.isNotEmpty) {
+      unawaited(
+        ShareTargetService.instance.discard(session.appId, share.token),
+      );
+    }
     final bool wasForeground = session.appId == _foregroundId;
     if (wasForeground) _foregroundId = null;
 

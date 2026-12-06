@@ -298,6 +298,20 @@ class LemonJsSdk {
     getTheme: function () { return invoke('getTheme'); },
 
     /**
+     * 从系统分享打开时带进来的内容（普通打开时 files 为空）。
+     * @returns {Promise<Object>} { mimeType, text?, subject?, files: [{ name, size, mimeType, url }] }
+     * 示例：const s = await lemonlite.share.current();
+     *       if (s.files.length) img.src = s.files[0].url;
+     */
+    share: {
+      current: function () { return invoke('shareCurrent'); },
+      /** 已打开的小程序再次收到分享时回调（普通打开不会触发）。 */
+      onIncoming: function (callback) {
+        return subscribeEvent('share:incoming', callback);
+      }
+    },
+
+    /**
      * 修改小程序页面标题（显示在宿主 AppBar 上）。
      * 示例：await lemonlite.setTitle('天气');
      */

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import '../../core/native_bridge.dart';
 import '../services/miniapp_package_service.dart';
 import 'miniapp_permission.dart';
+import 'share_payload.dart';
 
 class MiniappSession {
   MiniappSession({
@@ -14,6 +15,7 @@ class MiniappSession {
     this.iconUrl,
     this.isTransient = false,
     this.declaredPermissions = const <MiniappPermission>[],
+    this.sharePayload,
   }) : titleNotifier = ValueNotifier<String>(title) {
     titleNotifier.addListener(_onTitleChanged);
   }
@@ -35,6 +37,14 @@ class MiniappSession {
   /// 临时会话（开发者选项里的本地包调试）。同样支持后台运行 ——
   /// 少一个特例就少一处不一致。
   final bool isTransient;
+
+  /// 这次打开是「从系统分享进来」时携带的内容；普通打开为 null。
+  SharePayload? sharePayload;
+
+  /// 已经打开的小程序再次收到分享时替换内容。
+  void applyShare(SharePayload next) {
+    sharePayload = next;
+  }
 
   /// 市场数据（index.json）里声明的能力；打开前已经一次性确认过。
   /// 保留在会话上，是为了让权限管理/排障时能回答"它当初声明了什么"。

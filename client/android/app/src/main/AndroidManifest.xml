@@ -78,6 +78,27 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- 系统分享面板里的「用小程序打开」：收下内容后交给宿主，由用户选小程序 -->
+        <activity
+            android:name=".ShareTargetActivity"
+            android:exported="true"
+            android:label="用小程序打开"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity="xyz.star201.lemonlite.share"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="*/*"/>
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND_MULTIPLE"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <data android:mimeType="*/*"/>
+            </intent-filter>
+        </activity>
+
         <!-- 小程序独立窗口：一个 Activity 一条任务，affinity 与宿主不同 -->
         <activity
             android:name=".MiniappTaskActivity"

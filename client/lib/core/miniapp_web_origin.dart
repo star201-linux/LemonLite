@@ -37,6 +37,21 @@ class MiniappWebOrigin {
   /// 这个请求是不是「我们自己的」。
   static bool owns(Uri url) => url.scheme == scheme && url.host == host;
 
+  /// 分享进来的文件用这个保留段，和包内文件分开。
+  static const String shareSegment = '~share';
+
+  /// 分享文件的地址：`/<appId>/~share/<token>/<文件名>`。
+  static Uri shareUrl({
+    required String appId,
+    required String token,
+    required String name,
+  }) {
+    return Uri.parse(
+      '$_root/${Uri.encodeComponent(appId)}/$shareSegment/'
+      '${Uri.encodeComponent(token)}/${Uri.encodeComponent(name)}',
+    );
+  }
+
   static bool belongsTo(Uri url, {required String appId}) {
     if (!owns(url)) return false;
     final List<String> segments = url.pathSegments;
@@ -74,6 +89,19 @@ class MiniappWebOrigin {
     final String rootPath = p.normalize(root.absolute.path);
     // 只允许落在 <root>/<appId>/ 里：跨应用读别人的包也不行
     final String packageRoot = p.normalize(p.join(rootPath, segments[0]));
+
+    // 分享进来的文件：<appId>/~share/<token>/<文件名> → <appId>/.share/<token>/<文件名>
+    if (segments[1] == shareSegment) {
+      if (segments.length < 4) return null;
+      final String shareRoot =
+          p.normalize(p.join(packageRoot, '.share', segments[2]));
+      final String target = p.normalize(
+        p.joinAll(<String>[shareRoot, ...segments.skip(3)]),
+      );
+      if (!p.isWithin(shareRoot, target)) return null;
+      return File(target);
+    }
+
     final String target = p.normalize(
       p.joinAll(<String>[packageRoot, ...segments.skip(1)]),
     );
