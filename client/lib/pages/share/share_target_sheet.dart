@@ -31,6 +31,12 @@ class _ShareTargetSheet extends StatelessWidget {
     final ThemeData theme = Theme.of(context);
     final double maxHeight = MediaQuery.sizeOf(context).height * 0.66;
 
+    // 同名小程序并列时补 appId，避免选择器里出现两个一模一样的条目
+    final Map<String, int> nameCount = <String, int>{};
+    for (final ShareTarget t in targets) {
+      nameCount[t.name] = (nameCount[t.name] ?? 0) + 1;
+    }
+
     return SafeArea(
       top: false,
       child: ConstrainedBox(
@@ -75,7 +81,7 @@ class _ShareTargetSheet extends StatelessWidget {
                       leading: _TargetIcon(target: target),
                       title: Text(target.name),
                       subtitle: Text(
-                        target.label.isEmpty ? '用 ${target.name} 打开' : target.label,
+                        _subtitle(target, nameCount),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -88,6 +94,14 @@ class _ShareTargetSheet extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  String _subtitle(ShareTarget target, Map<String, int> nameCount) {
+    final String action =
+        target.label.isEmpty ? '用 ${target.name} 打开' : target.label;
+    return (nameCount[target.name] ?? 0) > 1
+        ? '$action · ${target.appId}'
+        : action;
   }
 
   String _summary() {
