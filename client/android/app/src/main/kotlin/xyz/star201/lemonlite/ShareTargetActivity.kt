@@ -58,16 +58,16 @@ class ShareTargetActivity : Activity() {
         val uris = ArrayList<Uri>()
         if (action == Intent.ACTION_SEND_MULTIPLE) {
             @Suppress("DEPRECATION")
-            val raw = intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM)
+            val raw = intent.getParcelableArrayListExtra<Uri>(Intent.EXTRA_STREAM)
             if (raw != null) {
                 for (item in raw) {
-                    if (item is Uri) uris.add(item)
+                    if (item != null) uris.add(item)
                 }
             }
         } else {
             @Suppress("DEPRECATION")
-            val single = intent.getParcelableExtra(Intent.EXTRA_STREAM)
-            if (single is Uri) uris.add(single)
+            val single = intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
+            if (single != null) uris.add(single)
         }
 
         val files = JSONArray()
