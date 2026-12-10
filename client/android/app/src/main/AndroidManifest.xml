@@ -104,6 +104,7 @@
             android:name=".MiniappTaskActivity"
             android:exported="false"
             android:launchMode="standard"
+            android:stopWithTask="false"
             android:taskAffinity="xyz.star201.lemonlite.miniapp"
             android:theme="@style/LaunchTheme"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
@@ -114,6 +115,15 @@
               android:resource="@style/NormalTheme"
               />
         </activity>
+
+        <!-- 桌面快捷方式的落点：桌面是别的应用，只能从这里进来，进来后再拉起小程序窗口 -->
+        <activity
+            android:name=".ShortcutLaunchActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity="xyz.star201.lemonlite.shortcut"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"/>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

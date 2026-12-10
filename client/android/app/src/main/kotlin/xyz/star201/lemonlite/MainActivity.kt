@@ -49,6 +49,14 @@ open class MainActivity : FlutterActivity() {
          * 也有 576 物理像素，够清楚；再大只是浪费。
          */
         const val TASK_ICON_MAX_PX = 192
+
+        /**
+         * 桌面快捷方式图标的边长上限。
+         *
+         * 比任务卡要大：快捷方式会被桌面按 108dp 起画，3x 屏上就是 324 物理像素，
+         * 192 在这个尺寸下会糊。
+         */
+        const val SHORTCUT_ICON_MAX_PX = 288
     }
 
     /**
@@ -60,10 +68,18 @@ open class MainActivity : FlutterActivity() {
     protected open val isTaskWindow: Boolean
         get() = false
 
+    /**
+     * 取走递给**本窗口**的分享批次（token）。
+     *
+     * 宿主是 false：它走 `takeShareIntent` 那条路，取的是系统分享进来的收件箱。
+     * 小程序窗口覆写它，取的是宿主转交过来的 `.share/<token>/`。
+     */
+    protected open fun takePendingShareToken(): String? = null
+
     /** 是否因为数据目录锁冲突而启用了独立的 WebView 数据目录（Dart 侧启动时会查询并写日志）。 */
     private var webviewSuffixApplied = false
 
-    private var nativeChannel: MethodChannel? = null
+    protected var nativeChannel: MethodChannel? = null
 
     private var downloadBridge: DownloadBridge? = null
 
@@ -238,7 +254,29 @@ open class MainActivity : FlutterActivity() {
                 val appId = call.argument<String>("appId") ?: ""
                 val title = call.argument<String>("title") ?: appId
                 val iconPath = call.argument<String>("iconPath")
-                result.success(openMiniappWindow(appId, title, iconPath))
+                // 分享内容也要交给窗口：先落到收件箱，窗口建好后自己来取
+                val shareToken = call.argument<String>("shareToken")
+                result.success(openMiniappWindow(appId, title, iconPath, shareToken))
+            }
+
+            "takeShareToken" -> result.success(takePendingShareToken())
+
+            "createMiniappShortcut" -> {
+                val appId = call.argument<String>("appId") ?: ""
+                val title = call.argument<String>("title") ?: appId
+                val iconPath = call.argument<String>("iconPath")
+                result.success(createMiniappShortcut(appId, title, iconPath))
+            }
+
+            "miniappShortcutState" -> {
+                val appId = call.argument<String>("appId") ?: ""
+                result.success(
+                    if (appId.isBlank()) {
+                        MiniappShortcuts.STATE_FAILED
+                    } else {
+                        MiniappShortcuts.state(this, appId)
+                    },
+                )
             }
 
             "finishTask" -> {
@@ -447,7 +485,7 @@ open class MainActivity : FlutterActivity() {
      * 「随便传一个路径就给读」是没有理由的宽松 —— 和 makeReadable 一样，
      * 把范围钉死在 dataDir 里。
      */
-    protected fun decodeTaskIcon(path: String): Bitmap? {
+    protected fun decodeTaskIcon(path: String, maxPx: Int = TASK_ICON_MAX_PX): Bitmap? {
         return try {
             val file = File(path).canonicalFile
             val dataDir = File(applicationInfo.dataDir).canonicalPath
@@ -463,13 +501,13 @@ open class MainActivity : FlutterActivity() {
             BitmapFactory.decodeFile(file.path, bounds)
             var sample = 1
             while (
-                bounds.outWidth / (sample * 2) >= TASK_ICON_MAX_PX &&
-                    bounds.outHeight / (sample * 2) >= TASK_ICON_MAX_PX
+                bounds.outWidth / (sample * 2) >= maxPx &&
+                    bounds.outHeight / (sample * 2) >= maxPx
             ) {
                 sample *= 2
             }
             val options = BitmapFactory.Options().apply { inSampleSize = sample }
-            BitmapFactory.decodeFile(file.path, options)?.let { scaleDown(it) }
+            BitmapFactory.decodeFile(file.path, options)?.let { scaleDown(it, maxPx) }
         } catch (e: Throwable) {
             android.util.Log.w("LemonLite", "读取小程序图标失败：$path", e)
             null
@@ -492,62 +530,42 @@ open class MainActivity : FlutterActivity() {
         }
     }
 
-    private fun scaleDown(source: Bitmap): Bitmap {
+    private fun scaleDown(source: Bitmap, maxPx: Int = TASK_ICON_MAX_PX): Bitmap {
         val longest = maxOf(source.width, source.height)
-        if (longest <= TASK_ICON_MAX_PX) return source
-        val ratio = TASK_ICON_MAX_PX.toFloat() / longest
+        if (longest <= maxPx) return source
+        val ratio = maxPx.toFloat() / longest
         val width = (source.width * ratio).toInt().coerceAtLeast(1)
         val height = (source.height * ratio).toInt().coerceAtLeast(1)
         return Bitmap.createScaledBitmap(source, width, height, true)
     }
 
-    private fun openMiniappWindow(appId: String, title: String, iconPath: String?): Boolean {
+    private fun openMiniappWindow(
+        appId: String,
+        title: String,
+        iconPath: String?,
+        shareToken: String?,
+    ): Boolean {
         if (appId.isBlank()) return false
-        // 文档标识：同一个小程序 = 同一个 data = 同一张卡
-        val documentUri = Uri.parse("lemonlite://miniapp/${Uri.encode(appId)}")
-
-        if (focusExistingWindow(documentUri)) {
-            // 已经有这张卡：提到前台即可。标题与图标不在这里重设 ——
-            // 窗口自己的 Dart 侧会按当前主题与 metadata 再刷一次，
-            // 宿主这边重设只会和它抢同一张卡的 TaskDescription。
-            return true
-        }
-
-        return try {
-            val intent =
-                Intent(this, MiniappTaskActivity::class.java).apply {
-                    data = documentUri
-                    putExtra(MiniappTaskActivity.EXTRA_APP_ID, appId)
-                    putExtra(MiniappTaskActivity.EXTRA_TITLE, title)
-                    putExtra(MiniappTaskActivity.EXTRA_ICON, iconPath)
-                    // MULTIPLE_TASK 保证新任务；NEW_TASK 是它的前提条件。
-                    // 两个都是 API 1 就有的行为，不依赖任何厂商扩展。
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
-                }
-            startActivity(intent)
-            true
-        } catch (e: Throwable) {
-            android.util.Log.w("LemonLite", "打开小程序窗口失败：$appId", e)
-            false
-        }
+        // 窗口已经开着时也要拿到这次的内容：token 先进收件箱，
+        // 窗口回到前台会在 onPostResume 里收到信号，自己来取。
+        if (!shareToken.isNullOrBlank()) MiniappShareInbox.put(appId, shareToken)
+        refreshShortcut(appId, title, iconPath)
+        return MiniappTaskActivity.launch(this, appId, title, iconPath)
     }
 
-    private fun focusExistingWindow(documentUri: Uri): Boolean {
-        return try {
-            val manager = getSystemService(ActivityManager::class.java) ?: return false
-            val existing =
-                manager.appTasks.firstOrNull { task ->
-                    val base = task.taskInfo.baseIntent
-                    base != null &&
-                        base.component?.className == MiniappTaskActivity::class.java.name &&
-                        base.data == documentUri
-                } ?: return false
-            existing.moveToFront()
-            true
-        } catch (e: Throwable) {
-            android.util.Log.w("LemonLite", "复用已有小程序任务失败：$documentUri", e)
-            false
-        }
+    /** 小程序更新过的话，桌面上那条快捷方式的名字和图标也跟着换。 */
+    private fun refreshShortcut(appId: String, title: String, iconPath: String?) {
+        if (!MiniappShortcuts.isPinned(this, appId)) return
+        val icon =
+            iconPath?.let { decodeTaskIcon(it, SHORTCUT_ICON_MAX_PX) } ?: appIconBitmap() ?: return
+        MiniappShortcuts.update(this, appId, title, icon, iconPath)
+    }
+
+    private fun createMiniappShortcut(appId: String, title: String, iconPath: String?): String {
+        if (appId.isBlank()) return MiniappShortcuts.STATE_FAILED
+        val icon = iconPath?.let { decodeTaskIcon(it, SHORTCUT_ICON_MAX_PX) } ?: appIconBitmap()
+            ?: return MiniappShortcuts.STATE_FAILED
+        return MiniappShortcuts.pin(this, appId, title, icon, iconPath)
     }
 
     private fun openAppSettings(): Boolean {

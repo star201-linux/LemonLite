@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
@@ -33,6 +34,9 @@ class ShareTargetService {
   ShareTargetService._();
 
   static final ShareTargetService instance = ShareTargetService._();
+
+  /// 落盘时的批次描述文件。窗口是另一个引擎，「这次分享了什么」只能靠它接回来。
+  static const String manifestName = 'payload.json';
 
   final Random _random = Random.secure();
 
@@ -108,7 +112,73 @@ class ShareTargetService {
       }
     }
 
-    return payload.copyWith(files: staged, token: token);
+    final SharePayload result = payload.copyWith(files: staged, token: token);
+    _writeManifest(dir, result);
+    return result;
+  }
+
+  /// 读回某一次已经落地的分享（窗口冷启动 / 被提到前台时用）。
+  ///
+  /// 批次目录里的 [manifestName] 是唯一凭据：没有它、或者里面的文件路径
+  /// 不在这批目录里，都不认 —— 这个文件在应用私有目录里，但也没理由放宽。
+  Future<SharePayload?> staged(String appId, String token) async {
+    final String trimmed = token.trim();
+    if (!RegExp(r'^[a-z0-9]+$').hasMatch(trimmed)) return null;
+
+    final Directory appDir = await MiniappPackageService.instance.appDir(appId);
+    final Directory dir = Directory(p.join(appDir.path, '.share', trimmed));
+    final File manifest = File(p.join(dir.path, manifestName));
+    if (!manifest.existsSync()) return null;
+
+    try {
+      final Object? decoded = jsonDecode(manifest.readAsStringSync());
+      if (decoded is! Map) return null;
+      final SharePayload? payload = SharePayload.parse(
+        Map<String, dynamic>.from(decoded),
+      );
+      if (payload == null) return null;
+
+      final List<SharedFile> files = payload.files
+          .where((SharedFile f) => p.isWithin(dir.path, f.path))
+          .toList();
+      if (files.length != payload.files.length) {
+        // 有条目指到批次目录外面：整批不认，免得把别的文件递给小程序
+        return null;
+      }
+      return SharePayload(
+        mimeType: payload.mimeType,
+        text: payload.text,
+        subject: payload.subject,
+        files: files,
+        token: trimmed,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  void _writeManifest(Directory dir, SharePayload payload) {
+    try {
+      File(p.join(dir.path, manifestName)).writeAsStringSync(
+        jsonEncode(<String, Object?>{
+          'mimeType': payload.mimeType,
+          'text': payload.text,
+          'subject': payload.subject,
+          'token': payload.token,
+          'files': <Map<String, Object?>>[
+            for (final SharedFile file in payload.files)
+              <String, Object?>{
+                'name': file.name,
+                'path': file.path,
+                'size': file.size,
+                'mimeType': file.mimeType,
+              },
+          ],
+        }),
+      );
+    } catch (_) {
+      // 写不进去只是丢一次「窗口里还能不能收到分享」，不影响本次打开
+    }
   }
 
   /// 删掉某个小程序的一次分享批次。

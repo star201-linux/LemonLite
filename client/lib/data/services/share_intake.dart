@@ -82,6 +82,16 @@ class ShareIntake with WidgetsBindingObserver {
       return;
     }
 
+    // 和从详情页打开一样，走独立任务：这样关掉主界面之后小程序照样在跑，
+    // 切换器里也是它自己的一张卡。token 指向刚落地的 .share/<token>/。
+    final bool asWindow = await NativeBridge.openMiniappWindow(
+      appId: target.appId,
+      title: target.name,
+      iconPath: target.iconPath,
+      shareToken: staged.token,
+    );
+    if (asWindow) return;
+
     await MiniappHost.instance.open(
       appId: target.appId,
       title: target.name,

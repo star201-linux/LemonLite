@@ -226,4 +226,87 @@ void main() {
       expect(targets.map((ShareTarget t) => t.name), <String>['Apple', 'Zebra']);
     });
   });
+
+  group('分享批次落盘与读回', () {
+    late Directory root;
+
+    setUp(() async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      await SettingsService.init();
+      ApplicationRegistry.init();
+      root = Directory.systemTemp.createTempSync('ll-share-stage-');
+      MiniappPackageService.instance.debugRootOverride = root;
+    });
+    tearDown(() {
+      MiniappPackageService.instance.debugRootOverride = null;
+      root.deleteSync(recursive: true);
+    });
+
+    Future<SharePayload> stageText(String appId, String text) async {
+      final File source = File(p.join(root.path, 'inbox.txt'))
+        ..writeAsStringSync('附件内容');
+      return ShareTargetService.instance.stage(
+        appId,
+        SharePayload(
+          mimeType: 'text/plain',
+          text: text,
+          files: <SharedFile>[
+            SharedFile(
+              name: 'inbox.txt',
+              path: source.path,
+              size: source.lengthSync(),
+              mimeType: 'text/plain',
+            ),
+          ],
+        ),
+      );
+    }
+
+    test('stage 写下的批次能被窗口读回来（另一个引擎靠它接住这次分享）', () async {
+      final SharePayload staged = await stageText('com.a.ledger', '记一笔');
+
+      final SharePayload? back =
+          await ShareTargetService.instance.staged('com.a.ledger', staged.token);
+
+      expect(back, isNotNull);
+      expect(back!.text, '记一笔');
+      expect(back.mimeType, 'text/plain');
+      expect(back.token, staged.token);
+      expect(back.fileCount, 1);
+      expect(back.files.first.name, 'inbox.txt');
+      expect(File(back.files.first.path).readAsStringSync(), '附件内容');
+    });
+
+    test('token 只认纯字母数字，带路径的一律不读', () async {
+      final SharePayload staged = await stageText('com.a.ledger', 'x');
+      expect(
+        await ShareTargetService.instance.staged('com.a.ledger', '../${staged.token}'),
+        isNull,
+      );
+      expect(
+        await ShareTargetService.instance.staged('com.a.ledger', 'no-such'),
+        isNull,
+      );
+    });
+
+    test('描述文件里的路径指到批次目录外 → 整批不认', () async {
+      final SharePayload staged = await stageText('com.a.ledger', 'x');
+      final Directory dir = await MiniappPackageService.instance.appDir('com.a.ledger');
+      final File manifest = File(p.join(dir.path, '.share', staged.token, ShareTargetService.manifestName));
+      manifest.writeAsStringSync(
+        jsonEncode(<String, Object?>{
+          'mimeType': 'text/plain',
+          'text': 'x',
+          'files': <Map<String, Object?>>[
+            <String, Object?>{'name': 'a.txt', 'path': '/etc/passwd', 'size': 1},
+          ],
+        }),
+      );
+
+      expect(
+        await ShareTargetService.instance.staged('com.a.ledger', staged.token),
+        isNull,
+      );
+    });
+  });
 }

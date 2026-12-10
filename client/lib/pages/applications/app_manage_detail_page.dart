@@ -1,6 +1,7 @@
 
 import 'package:flutter/material.dart';
 
+import '../../core/native_bridge.dart';
 import '../../data/services/application_registry.dart';
 import '../../data/services/icon_cache_service.dart';
 import '../../data/services/installed_app_info.dart';
@@ -42,6 +43,9 @@ class _AppManageDetailPageState extends State<AppManageDetailPage> {
   /// 包内 metadata.json 的展示信息：这一页显示的就是「装在本机的这一个包」
   InstalledAppInfo? _info;
 
+  /// 桌面快捷方式的当前状态；null = 还在查
+  MiniappShortcutState? _shortcut;
+
   @override
   void initState() {
     super.initState();
@@ -50,6 +54,37 @@ class _AppManageDetailPageState extends State<AppManageDetailPage> {
       name: widget.appName,
     );
     _loadInfo();
+    _loadShortcut();
+  }
+
+  Future<void> _loadShortcut() async {
+    final MiniappShortcutState state =
+        await NativeBridge.miniappShortcutState(widget.appId);
+    if (!mounted) return;
+    setState(() => _shortcut = state);
+  }
+
+  /// 请求把这一条固定到桌面。已经在桌面上的话，原生侧会原地刷新名字与图标。
+  Future<void> _createShortcut(String name) async {
+    final MiniappShortcutResult result =
+        await NativeBridge.createMiniappShortcut(
+          appId: widget.appId,
+          title: name,
+          iconPath: _info?.iconPath ?? _localIcon,
+        );
+    switch (result) {
+      case MiniappShortcutResult.requested:
+        AppTheme.showToast('已请求添加到桌面，请在系统弹窗里确认');
+      case MiniappShortcutResult.updated:
+        AppTheme.showToast('桌面快捷方式已更新');
+      case MiniappShortcutResult.pinned:
+        AppTheme.showToast('「$name」已经在桌面上了');
+      case MiniappShortcutResult.unsupported:
+        AppTheme.showToast('当前桌面不支持固定快捷方式', isError: true);
+      case MiniappShortcutResult.failed:
+        AppTheme.showToast('创建快捷方式失败，请稍后再试', isError: true);
+    }
+    await _loadShortcut();
   }
 
   /// 名称 / 图标 / 版本一律读包自己的 JSON（见 installed_app_info.dart）
@@ -78,6 +113,9 @@ class _AppManageDetailPageState extends State<AppManageDetailPage> {
         padding: const EdgeInsets.only(bottom: 32),
         children: <Widget>[
           _header(context, app, name),
+          _section(context, '快捷方式', <Widget>[
+            _shortcutTile(context, name),
+          ]),
           _section(context, '权限', <Widget>[
             ListTile(
               leading: const Icon(Icons.verified_user_outlined),
@@ -138,6 +176,35 @@ class _AppManageDetailPageState extends State<AppManageDetailPage> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _shortcutTile(BuildContext context, String name) {
+    final ColorScheme scheme = Theme.of(context).colorScheme;
+    final MiniappShortcutState? state = _shortcut;
+    final bool unsupported = state == MiniappShortcutState.unsupported;
+    final bool pinned = state == MiniappShortcutState.pinned;
+    final String subtitle = switch (state) {
+      null => '正在检查桌面是否支持…',
+      MiniappShortcutState.unsupported => '当前桌面不支持固定快捷方式',
+      MiniappShortcutState.pinned => '已在桌面：点按可更新名称与图标',
+      MiniappShortcutState.available => '像普通应用一样，从桌面直接打开它',
+    };
+
+    return ListTile(
+      leading: Icon(
+        Icons.add_to_home_screen_outlined,
+        color: unsupported ? Theme.of(context).disabledColor : null,
+      ),
+      title: const Text('在桌面创建快捷方式'),
+      subtitle: Text(subtitle),
+      trailing: pinned
+          ? Icon(Icons.check_circle, color: scheme.primary)
+          : unsupported
+          ? null
+          : const Icon(Icons.chevron_right),
+      enabled: !unsupported,
+      onTap: unsupported ? null : () => _createShortcut(name),
     );
   }
 

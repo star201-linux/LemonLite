@@ -67,6 +67,50 @@ class BrightnessInfo {
   String toString() => 'BrightnessInfo(window: $window, system: $system)';
 }
 
+/// 桌面快捷方式当前的状态（应用管理里那一条的副标题用它）。
+enum MiniappShortcutState {
+  /// 可以创建，但还没创建
+  available,
+
+  /// 已经在桌面上
+  pinned,
+
+  /// 当前桌面不支持固定快捷方式（或不是 Android）
+  unsupported;
+
+  static MiniappShortcutState parse(Object? raw) => switch ('$raw') {
+    'pinned' => MiniappShortcutState.pinned,
+    'available' => MiniappShortcutState.available,
+    _ => MiniappShortcutState.unsupported,
+  };
+}
+
+/// 创建快捷方式的结果。
+enum MiniappShortcutResult {
+  /// 已经向系统发出请求，等用户在弹窗里确认
+  requested,
+
+  /// 本来就在桌面上（这次没能原地更新）
+  pinned,
+
+  /// 本来就在桌面上，名字和图标已经刷新
+  updated,
+
+  /// 桌面不支持
+  unsupported,
+
+  /// 失败
+  failed;
+
+  static MiniappShortcutResult parse(Object? raw) => switch ('$raw') {
+    'requested' => MiniappShortcutResult.requested,
+    'pinned' => MiniappShortcutResult.pinned,
+    'updated' => MiniappShortcutResult.updated,
+    'unsupported' => MiniappShortcutResult.unsupported,
+    _ => MiniappShortcutResult.failed,
+  };
+}
+
 /// 原生能力通道。
 ///
 /// 通道名 `lemonlite/native` 与 Kotlin 侧 `MainActivity.CHANNEL_NAME` 必须逐字一致；
@@ -282,6 +326,7 @@ class NativeBridge {
     required String appId,
     required String title,
     String? iconPath,
+    String? shareToken,
   }) async {
     if (!isSupported) return false;
     try {
@@ -291,6 +336,7 @@ class NativeBridge {
           'appId': appId,
           'title': title,
           'iconPath': iconPath,
+          'shareToken': shareToken,
         },
       );
       return ok ?? false;
@@ -303,6 +349,59 @@ class NativeBridge {
     } catch (e) {
       _logFailure('openMiniappWindow', e);
       return false;
+    }
+  }
+
+  /// 取走宿主转交给**当前窗口**的分享批次；没有（或不在窗口里）返回 null。
+  static Future<String?> takeShareToken() async {
+    if (!isSupported) return null;
+    try {
+      final String? token = await channel.invokeMethod<String>('takeShareToken');
+      final String trimmed = token?.trim() ?? '';
+      return trimmed.isEmpty ? null : trimmed;
+    } catch (e) {
+      _logFailure('takeShareToken', e);
+      return null;
+    }
+  }
+
+  /// 桌面快捷方式能不能用、现在是不是已经在桌面上。
+  static Future<MiniappShortcutState> miniappShortcutState(String appId) async {
+    if (!isSupported || appId.trim().isEmpty) {
+      return MiniappShortcutState.unsupported;
+    }
+    try {
+      final String? raw = await channel.invokeMethod<String>(
+        'miniappShortcutState',
+        <String, Object?>{'appId': appId},
+      );
+      return MiniappShortcutState.parse(raw);
+    } catch (e) {
+      _logFailure('miniappShortcutState', e);
+      return MiniappShortcutState.unsupported;
+    }
+  }
+
+  /// 请求把某个小程序固定到桌面（已固定时是原地更新名字与图标）。
+  static Future<MiniappShortcutResult> createMiniappShortcut({
+    required String appId,
+    required String title,
+    String? iconPath,
+  }) async {
+    if (!isSupported) return MiniappShortcutResult.unsupported;
+    try {
+      final String? raw = await channel.invokeMethod<String>(
+        'createMiniappShortcut',
+        <String, Object?>{
+          'appId': appId,
+          'title': title,
+          'iconPath': iconPath,
+        },
+      );
+      return MiniappShortcutResult.parse(raw);
+    } catch (e) {
+      _logFailure('createMiniappShortcut', e);
+      return MiniappShortcutResult.failed;
     }
   }
 

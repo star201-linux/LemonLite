@@ -1,4 +1,6 @@
 
+import 'dart:async';
+
 import 'package:dynamic_color/dynamic_color.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -6,10 +8,12 @@ import 'package:provider/provider.dart';
 import '../../core/globals.dart';
 import '../../core/native_bridge.dart';
 import '../../core/run_log.dart';
+import '../../data/models/share_payload.dart';
 import '../../data/services/application_registry.dart';
 import '../../data/services/miniapp_package_service.dart';
 import '../../data/services/permission_service.dart';
 import '../../data/services/settings_service.dart';
+import '../../data/services/share_target_service.dart';
 import '../../theme/theme_controller.dart';
 import 'miniapp_host.dart';
 import '../../theme/loading.dart';
@@ -126,21 +130,47 @@ class MiniappWindowPage extends StatefulWidget {
   State<MiniappWindowPage> createState() => _MiniappWindowPageState();
 }
 
-class _MiniappWindowPageState extends State<MiniappWindowPage> {
+class _MiniappWindowPageState extends State<MiniappWindowPage>
+    with WidgetsBindingObserver {
   /// 打开失败的原因（未安装 / 读包失败）；null 表示没出错
   String? _error;
 
   /// 会话是否已建立（建立之后界面交给 MiniappHost 的层）
   bool _ready = false;
 
+  /// 本机这一版；没装上是 null（此时界面停在错误页）
+  InstalledPackage? _pkg;
+
+  /// 卡片与页面标题：以包里的 metadata.json 为准
+  String _title = '';
+
   @override
   void initState() {
     super.initState();
+    _title = widget.args.title;
     // 先立规矩再开门：窗口模式下「返回 / 关闭」的含义与宿主不同
     //（宿主是转后台，窗口是关掉这张卡），MiniappHost 靠这个标记分流。
     MiniappHost.instance.windowMode = true;
+    WidgetsBinding.instance.addObserver(this);
+    // 窗口开着时又收到一次分享：宿主把 token 放进收件箱后发这个信号
+    NativeBridge.setShareSignalHandler(() {
+      unawaited(_adoptPendingShare());
+    });
     // 等第一帧之后再开：WebView 是平台视图，需要在有窗口的帧里创建
     WidgetsBinding.instance.addPostFrameCallback((_) => _boot());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    NativeBridge.setShareSignalHandler(null);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // 原生信号可能早于 Dart 侧挂好 handler，回到前台时补一次
+    if (state == AppLifecycleState.resumed) unawaited(_adoptPendingShare());
   }
 
   Future<void> _boot() async {
@@ -152,18 +182,54 @@ class _MiniappWindowPageState extends State<MiniappWindowPage> {
         setState(() => _error = '本机没有安装「${widget.args.title}」，请先在轻柠里安装它。');
         return;
       }
+      _pkg = pkg;
+
+      // 从桌面快捷方式进来时，intent 里带的是创建那一刻的名字；
+      // 包里的 metadata.json 才是当前版本的真名（没有才沿用 intent 里的）。
+      final String packageName = (pkg.metadata?.name ?? '').trim();
+      if (packageName.isNotEmpty) _title = packageName;
+
       await MiniappHost.instance.open(
         appId: widget.args.appId,
-        title: widget.args.title,
+        title: _title,
         installedPackage: pkg,
+        share: await _takePendingShare(),
       );
       if (!mounted) return;
       setState(() => _ready = true);
+      // 建会话期间可能又进来一次分享
+      await _adoptPendingShare();
     } catch (e) {
       lemonLogError('Window', '打开 ${widget.args.appId} 失败：$e');
       if (!mounted) return;
       setState(() => _error = '打开失败：$e');
     }
+  }
+
+  /// 取走宿主转交的分享批次（一次性）。没有就返回 null。
+  Future<SharePayload?> _takePendingShare() async {
+    final String? token = await NativeBridge.takeShareToken();
+    if (token == null) return null;
+    final SharePayload? payload =
+        await ShareTargetService.instance.staged(widget.args.appId, token);
+    if (payload == null) {
+      lemonLog('Window', '分享批次读不出来：${widget.args.appId}/$token');
+    }
+    return payload;
+  }
+
+  /// 窗口已经在运行时又收到分享：交给宿主层推到当前会话上。
+  Future<void> _adoptPendingShare() async {
+    final InstalledPackage? pkg = _pkg;
+    if (!_ready || pkg == null) return;
+    final SharePayload? payload = await _takePendingShare();
+    if (payload == null || !mounted) return;
+    await MiniappHost.instance.open(
+      appId: widget.args.appId,
+      title: _title,
+      installedPackage: pkg,
+      share: payload,
+    );
   }
 
   /// 系统返回键 / 手势返回。
