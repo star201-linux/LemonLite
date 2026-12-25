@@ -109,6 +109,7 @@ class _MiniappSessionViewState extends State<MiniappSessionView>
 
   /// 供 onWebViewCreated 回调使用（那里不宜再用 BuildContext 取 Provider）
   late ThemeController _themeController;
+  bool _themeListenerBound = false;
 
   /// 当前 WebView 对应的桥接实例（dispose 时要取消蓝牙事件订阅）
   BridgeApi? _bridge;
@@ -252,14 +253,30 @@ class _MiniappSessionViewState extends State<MiniappSessionView>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _themeController = context.read<ThemeController>();
+    final ThemeController controller = context.read<ThemeController>();
+    _themeController = controller;
+    if (!_themeListenerBound) {
+      _themeListenerBound = true;
+      // 用户切主题、或系统亮暗变化（即使宿主固定了亮/暗）都要推给页面
+      controller.addListener(_onThemeControllerChanged);
+    }
     // 主题变化会走到这里（Theme 是 InheritedWidget），同步给已经在跑的页面
     _syncTheme(Theme.of(context).colorScheme);
+  }
+
+  void _onThemeControllerChanged() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _syncTheme(Theme.of(context).colorScheme);
+    });
   }
 
   @override
   void dispose() {
     // 会话可能比视图活得久（后台运行），所以这里只解绑回调，不动会话本身
+    if (_themeListenerBound) {
+      _themeController.removeListener(_onThemeControllerChanged);
+    }
     WidgetsBinding.instance.removeObserver(this);
     MiniappHost.instance.removeListener(_onGeoPolicyChanged);
     PermissionService.maybeInstance?.removeListener(_onGeoPolicyChanged);
@@ -303,11 +320,7 @@ class _MiniappSessionViewState extends State<MiniappSessionView>
   /// 把当前 ColorScheme 同步进 WebView。
   /// force=true 用于页面刚加载完时「以最新主题覆盖一次」（UserScript 里的快照可能已过期）。
   void _syncTheme(ColorScheme scheme, {bool force = false}) {
-    final Map<String, dynamic> payload = ThemeInjector.toThemePayload(
-      scheme,
-      themeModeLabel: _themeController.themeModeLabel,
-      source: _themeController.sourceLabel,
-    );
+    final Map<String, dynamic> payload = _themeController.payloadFor(scheme);
     final String json = jsonEncode(payload);
     if (!force && json == _appliedThemeJson) return;
     _appliedThemeJson = json;
@@ -408,10 +421,8 @@ class _MiniappSessionViewState extends State<MiniappSessionView>
     }
 
     final ThemeController themeController = context.watch<ThemeController>();
-    final Map<String, dynamic> payload = ThemeInjector.toThemePayload(
+    final Map<String, dynamic> payload = themeController.payloadFor(
       Theme.of(context).colorScheme,
-      themeModeLabel: themeController.themeModeLabel,
-      source: themeController.sourceLabel,
     );
 
     return Scaffold(

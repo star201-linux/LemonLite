@@ -195,9 +195,14 @@ void main() {
         scheme,
         themeModeLabel: 'system',
         source: 'seed',
+        systemBrightness: Brightness.dark,
       );
 
       expect(payload['mode'], 'dark');
+      expect(payload['systemMode'], 'dark');
+      expect(payload['isDark'], isTrue);
+      expect(payload['isSystemDark'], isTrue);
+      expect(payload['followSystem'], isTrue);
       expect(payload['themeMode'], 'system');
       expect(payload['source'], 'seed');
       expect(
@@ -205,6 +210,23 @@ void main() {
         ThemeInjector.toHex(scheme.primary),
       );
       expect(payload['cssVariables'], isA<Map<String, String>>());
+    });
+
+    test('固定主题时 mode 与 systemMode 可以不同', () {
+      final Map<String, dynamic> payload = ThemeInjector.toThemePayload(
+        ColorScheme.fromSeed(
+          seedColor: const Color(0xFF6750A4),
+          brightness: Brightness.light,
+        ),
+        themeModeLabel: 'light',
+        source: 'seed',
+        systemBrightness: Brightness.dark,
+      );
+      expect(payload['mode'], 'light');
+      expect(payload['systemMode'], 'dark');
+      expect(payload['isDark'], isFalse);
+      expect(payload['isSystemDark'], isTrue);
+      expect(payload['followSystem'], isFalse);
     });
 
     test('带 alpha 的颜色保留 alpha：遮罩不能变成纯黑', () {
@@ -242,6 +264,7 @@ void main() {
         ),
         themeModeLabel: 'dark',
         source: 'seed',
+        systemBrightness: Brightness.light,
       );
       final Map<String, String> vars = payload['cssVariables'] as Map<String, String>;
       expect(vars['--md-elevation-1'], 'none');
@@ -261,6 +284,7 @@ void main() {
           scheme,
           themeModeLabel: 'light',
           source: 'seed',
+          systemBrightness: Brightness.light,
         ),
       );
       expect(script, startsWith('window.__LEMONLITE_THEME__ = {'));

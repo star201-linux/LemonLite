@@ -17,6 +17,7 @@
 //
 //   // 2) 主题（含 cssVariables，可用于 JS 侧动态配色）
 //   const theme = await lemonlite.getTheme();
+//   const state = await lemonlite.getSystemTheme(); // 含 mode / systemMode / isDark / followSystem
 //
 //   // 3) 标题 / 提示 / 返回
 //   await lemonlite.setTitle('待办清单');
@@ -278,7 +279,11 @@ class LemonJsSdk {
     /** 桥接就绪（await 之后再调用其它 API 就不会因为「桥没起来」失败） */
     get ready() { return bridgeReady(); },
 
-    /** 当前主题快照（同步读取，来源是最近一次注入/更新的结果） */
+    /**
+     * 当前主题快照（同步读取，来源是最近一次注入/更新的结果）。
+     * 除 colors / cssVariables 外，还带 mode / systemMode / isDark /
+     * isSystemDark / followSystem / themeMode。
+     */
     get theme() { return currentTheme; },
 
     /**
@@ -286,7 +291,9 @@ class LemonJsSdk {
      * @returns {Promise<Object>} platform / platformVersion / model / brand / sdkInt /
      *                            screenWidth / screenHeight / pixelRatio /
      *                            safeAreaTop / safeAreaBottom / brightness /
-     *                            primaryColor / themeMode / appVersion / framework
+     *                            systemBrightness / isDark / isSystemDark /
+     *                            followSystem / primaryColor / themeMode /
+     *                            appVersion / framework
      * 示例：const info = await lemonlite.getSystemInfo();
      */
     getSystemInfo: function () { return invoke('getSystemInfo'); },
@@ -296,6 +303,22 @@ class LemonJsSdk {
      * 示例：const t = await lemonlite.getTheme(); console.log(t.colors.primary);
      */
     getTheme: function () { return invoke('getTheme'); },
+
+    /**
+     * 获取系统主题状态（暗黑模式）。
+     * 返回值与 getTheme 相同，重点字段：
+     *   mode         宿主当前生效的亮暗：'dark' | 'light'
+     *   systemMode   系统当前亮暗（不受宿主手动覆盖影响）
+     *   isDark       mode === 'dark'
+     *   isSystemDark systemMode === 'dark'
+     *   followSystem 宿主是否设为「跟随系统」
+     *   themeMode    用户设置：'system' | 'light' | 'dark'
+     * 系统亮暗或宿主主题变化时，onThemeChange 会带着新值再回调一次。
+     * 示例：
+     *   const t = await lemonlite.getSystemTheme();
+     *   document.body.dataset.theme = t.isDark ? 'dark' : 'light';
+     */
+    getSystemTheme: function () { return invoke('getSystemTheme'); },
 
     /**
      * 从系统分享打开时带进来的内容（普通打开时 files 为空）。

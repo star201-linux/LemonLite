@@ -138,7 +138,11 @@ class ThemeInjector {
   /// 结构：
   /// ```json
   /// {
-  ///   "mode": "dark",              // 实际生效的亮度
+  ///   "mode": "dark",              // 宿主当前生效的亮度
+  ///   "systemMode": "dark",        // 系统当前亮度（不受宿主手动覆盖影响）
+  ///   "isDark": true,              // mode === "dark"
+  ///   "isSystemDark": true,        // systemMode === "dark"
+  ///   "followSystem": true,        // themeMode === "system"
   ///   "themeMode": "system",       // 用户设置：system / light / dark
   ///   "source": "dynamic",         // dynamic（系统壁纸色） / seed（手动种子色）
   ///   "seedColor": "#6750a4",
@@ -146,10 +150,15 @@ class ThemeInjector {
   ///   "cssVariables": { "--md-primary": "#d0bcff", ... } // 可直接 setProperty
   /// }
   /// ```
+  ///
+  /// `mode` 是「小程序现在该用哪套配色」；`systemMode` 是「手机现在是亮还是暗」。
+  /// 宿主设成固定亮/暗时两者可以不同，小程序要判断自己是否处在跟随系统模式，
+  /// 看 `followSystem` 即可。
   static Map<String, dynamic> toThemePayload(
     ColorScheme s, {
     required String themeModeLabel,
     required String source,
+    required Brightness systemBrightness,
   }) {
     final Map<String, String> colors = toCssVariableMap(s);
     final Map<String, String> vars = <String, String>{
@@ -161,8 +170,14 @@ class ThemeInjector {
     colors.forEach((String name, String value) {
       colorOnly[name.replaceFirst('--md-', '')] = value;
     });
+    final bool isDark = s.brightness == Brightness.dark;
+    final bool isSystemDark = systemBrightness == Brightness.dark;
     return <String, dynamic>{
-      'mode': s.brightness == Brightness.dark ? 'dark' : 'light',
+      'mode': isDark ? 'dark' : 'light',
+      'systemMode': isSystemDark ? 'dark' : 'light',
+      'isDark': isDark,
+      'isSystemDark': isSystemDark,
+      'followSystem': themeModeLabel == 'system',
       'themeMode': themeModeLabel,
       'source': source,
       'seedColor': toHex(s.primary),

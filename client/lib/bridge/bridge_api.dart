@@ -210,6 +210,8 @@ class BridgeApi {
 
         case 'getTheme':
           return await getTheme();
+        case 'getSystemTheme':
+          return await getSystemTheme();
         case 'setTitle':
           return await setTitle(params);
         case 'showToast':
@@ -381,6 +383,10 @@ class BridgeApi {
 
       // 主题
       'brightness': scheme.brightness == Brightness.dark ? 'dark' : 'light',
+      'systemBrightness': themeController.systemModeLabel,
+      'isDark': scheme.brightness == Brightness.dark,
+      'isSystemDark': themeController.systemBrightness == Brightness.dark,
+      'followSystem': themeController.followSystem,
       'themeMode': themeController.themeModeLabel,
       'primaryColor': ThemeInjector.toHex(scheme.primary),
       'themeSource': themeController.sourceLabel,
@@ -400,6 +406,11 @@ class BridgeApi {
 
   /// 返回当前 MD3 主题（结构见 ThemeInjector.toThemePayload 的注释）
   Future<Map<String, dynamic>> getTheme() async =>
+      themeController.themeSnapshot();
+
+  /// 系统主题状态：在 getTheme 的基础上明确给出 systemMode / isSystemDark /
+  /// followSystem，供小程序判断「宿主现在黑不黑、手机自己黑不黑、是不是跟随系统」。
+  Future<Map<String, dynamic>> getSystemTheme() async =>
       themeController.themeSnapshot();
 
   // ---------------------------------------------------------- setTitle

@@ -14,10 +14,15 @@ import '../data/services/settings_service.dart';
 import 'app_theme.dart';
 import 'theme_injector.dart';
 
-class ThemeController extends ChangeNotifier {
+class ThemeController extends ChangeNotifier with WidgetsBindingObserver {
   ThemeController(this._settings) {
     // 设置一变（种子色/模式/动态取色开关），主题跟着变
     _settings.addListener(notifyListeners);
+    // 系统亮暗切换也要通知：即使宿主固定了亮/暗，getSystemTheme 的
+    // systemMode 也必须跟着变，不能停在启动那一刻。
+    _systemBrightness =
+        WidgetsBinding.instance.platformDispatcher.platformBrightness;
+    WidgetsBinding.instance.addObserver(this);
   }
 
   final SettingsService _settings;
@@ -25,6 +30,7 @@ class ThemeController extends ChangeNotifier {
   ColorScheme? _dynamicLight;
   ColorScheme? _dynamicDark;
   bool _dynamicAvailable = false;
+  late Brightness _systemBrightness;
 
   /// 当前是否真的拿到了系统壁纸色（Android 12+ 才有）
   bool get dynamicColorAvailable => _dynamicAvailable;
@@ -33,8 +39,18 @@ class ThemeController extends ChangeNotifier {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _settings.removeListener(notifyListeners);
     super.dispose();
+  }
+
+  @override
+  void didChangePlatformBrightness() {
+    final Brightness next =
+        WidgetsBinding.instance.platformDispatcher.platformBrightness;
+    if (next == _systemBrightness) return;
+    _systemBrightness = next;
+    notifyListeners();
   }
 
   // ------------------------------------------------------- 对外只读属性
@@ -49,6 +65,16 @@ class ThemeController extends ChangeNotifier {
         ThemeMode.dark => 'dark',
         ThemeMode.system => 'system',
       };
+
+  /// 系统当前亮度（与宿主的 themeMode 无关）
+  Brightness get systemBrightness => _systemBrightness;
+
+  /// 传给小程序的 `systemMode` 字段：dark / light
+  String get systemModeLabel =>
+      _systemBrightness == Brightness.dark ? 'dark' : 'light';
+
+  /// 用户是否让宿主主题跟随系统
+  bool get followSystem => themeMode == ThemeMode.system;
 
   /// 配色来源：dynamic（系统壁纸色）/ seed（手动种子色）
   String get sourceLabel =>
@@ -89,12 +115,17 @@ class ThemeController extends ChangeNotifier {
     return schemeFor(_fallbackBrightness());
   }
 
-  /// 当前主题快照（getTheme 的返回值 / WebView 注入载荷）
-  Map<String, dynamic> themeSnapshot() => ThemeInjector.toThemePayload(
-        effectiveScheme(),
+  /// 给定配色生成完整主题快照（getTheme / getSystemTheme / 注入载荷共用）
+  Map<String, dynamic> payloadFor(ColorScheme scheme) =>
+      ThemeInjector.toThemePayload(
+        scheme,
         themeModeLabel: themeModeLabel,
         source: sourceLabel,
+        systemBrightness: systemBrightness,
       );
+
+  /// 当前主题快照（getTheme 的返回值 / WebView 注入载荷）
+  Map<String, dynamic> themeSnapshot() => payloadFor(effectiveScheme());
 
   Brightness _fallbackBrightness() {
     switch (themeMode) {

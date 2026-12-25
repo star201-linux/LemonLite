@@ -85,6 +85,7 @@ class BundleBridgeMethod {
   static const Set<String> reservedNames = <String>{
     'getSystemInfo',
     'getTheme',
+    'getSystemTheme',
     'setTitle',
     'showToast',
     'navigateBack',
