@@ -301,7 +301,7 @@ class _RunLogPageState extends State<RunLogPage> {
   static String _levelLabel(LogLevel level) => switch (level) {
     LogLevel.debug => '调试',
     LogLevel.info => '信息',
-    LogLevel.warn => '警告',
+    LogLevel.warn => 'WARN',
     LogLevel.error => '错误',
   };
 }

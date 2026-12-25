@@ -413,7 +413,7 @@ class _DeveloperPageState extends State<DeveloperPage> {
             _kv(
               context,
               '动态取色',
-              theme.dynamicColorAvailable ? '可用' : '不可用（需 Android 12+）',
+              theme.dynamicColorAvailable ? '可用' : '需 Android 12+',
             ),
             _divider(),
             _kv(context, '种子色', ThemeInjector.toHex(theme.seedColor)),
@@ -446,7 +446,7 @@ class _DeveloperPageState extends State<DeveloperPage> {
             padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
             child: Text(
               '关闭后「开发者选项」入口会隐藏；已经改过的服务器地址会保留，'
-              '想恢复默认地址请先在上方点「重置为默认」。',
+              '恢复默认地址用上方的「重置为默认」。',
               style: textTheme.bodySmall?.copyWith(
                 color: scheme.onSurfaceVariant,
               ),

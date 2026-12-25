@@ -209,8 +209,7 @@ class _SessionListPageState extends State<SessionListPage> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24),
             child: Text(
-              '历史登录保留最近 100 条，用于「上周那次登录是不是我」这类核对。'
-              '被撤销或已过期的记录不能再用来登录。',
+              '历史登录保留最近 100 条，用于「上周那次登录是不是我」这类核对。',
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
                 height: 1.6,

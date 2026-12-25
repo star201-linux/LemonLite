@@ -31,7 +31,6 @@ import '../../data/services/miniapp_storage_service.dart';
 import '../../data/services/permission_service.dart';
 import '../../theme/app_theme.dart';
 import '../home/home_controller.dart';
-import 'widgets/permission_chips.dart';
 import '../../theme/loading.dart';
 
 class PermissionControllerPage extends StatefulWidget {
@@ -549,7 +548,7 @@ class _PermissionControllerPageState extends State<PermissionControllerPage> {
       title: allowed ? '允许这 ${permissions.length} 项权限？' : '拒绝这 ${permissions.length} 项权限？',
       message: allowed
           ? '该应用将可以使用：$names，之后不再弹窗询问。'
-          : '该应用将无法使用：$names。它可能因此无法正常工作。',
+          : '该应用将无法使用：$names。',
       confirmLabel: allowed ? '允许' : '拒绝',
     );
     if (ok == true) await _setAll(appId, permissions, decision);
@@ -698,7 +697,7 @@ class _ScanSummaryCard extends StatelessWidget {
                         title: const Text('拒绝全部应用的权限？'),
                         content: Text(
                           '将对全部 ${report.totalApps} 个应用把定位、摄像头、'
-                          '麦克风、蓝牙、剪贴板、文件访问等敏感权限设为「拒绝」。',
+                          '麦克风、蓝牙、剪贴板、文件访问设为「拒绝」。',
                         ),
                         actions: <Widget>[
                           TextButton(
@@ -759,13 +758,7 @@ class _ScanPermissionTile extends StatelessWidget {
 
     return ListTile(
       leading: Icon(permission.icon),
-      title: Row(
-        children: <Widget>[
-          Flexible(child: Text(permission.label)),
-          const SizedBox(width: 8),
-          PermissionRiskChip(risk: permission.risk, compact: true),
-        ],
-      ),
+      title: Text(permission.label),
       subtitle: Text(
         users.isEmpty
             ? '没有被申请过'
@@ -829,8 +822,6 @@ class _PermissionDecisionTile extends StatelessWidget {
                   style: Theme.of(context).textTheme.bodyLarge,
                 ),
               ),
-              const SizedBox(width: 8),
-              PermissionRiskChip(risk: permission.risk, compact: true),
               if (!declared) ...<Widget>[
                 const SizedBox(width: 6),
                 _RuntimeChip(),

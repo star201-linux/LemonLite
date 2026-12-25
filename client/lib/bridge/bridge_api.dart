@@ -464,7 +464,7 @@ class BridgeApi {
     if (!allowed.contains(scheme)) {
       throw LemonBridgeException(
         BridgeErrorCode.notSupported,
-        'openUrl：出于安全考虑不支持 $scheme: 协议',
+        'openUrl：不支持 $scheme: 协议',
       );
     }
 

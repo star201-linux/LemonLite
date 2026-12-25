@@ -10,7 +10,6 @@ import '../../data/services/application_registry.dart';
 import '../../data/services/permission_service.dart';
 import '../../theme/app_theme.dart';
 import '../home/widgets/app_icon.dart';
-import 'widgets/permission_chips.dart';
 
 class PermissionPromptService {
   PermissionPromptService._();
@@ -282,7 +281,6 @@ class PermissionPromptService {
     MiniappPermission permission,
   ) {
     final ThemeData theme = Theme.of(context);
-    final ColorScheme scheme = theme.colorScheme;
     return _PromptDialog(
       appId: appId,
       appName: appName,
@@ -299,52 +297,8 @@ class PermissionPromptService {
             const SizedBox(height: 10),
             const _SystemSettingsHint(),
           ],
-          const SizedBox(height: 12),
-          Row(
-            children: <Widget>[
-              Text(
-                '风险等级',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
-              ),
-              const SizedBox(width: 8),
-              PermissionRiskChip(risk: permission.risk, compact: true),
-            ],
-          ),
-          if (!_declared(appId, permission)) ...<Widget>[
-            const SizedBox(height: 10),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Icon(
-                  Icons.info_outline,
-                  size: 16,
-                  color: scheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    '这个小程序没有在自己的 metadata.json 里声明这项权限，'
-                    '是运行时才来要的。允许之后它也会出现在「权限管理」里。',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
         ],
       ),
-    );
-  }
-
-  bool _declared(String appId, MiniappPermission permission) {
-    final RegisteredApp? app = ApplicationRegistry.instance.byId(appId);
-    if (app == null) return true;
-    return app.permissionIds.any(
-      (String id) => MiniappPermission.byId(id) == permission,
     );
   }
 
@@ -382,13 +336,7 @@ class PermissionPromptService {
               dense: true,
               contentPadding: EdgeInsets.zero,
               leading: Icon(p.icon),
-              title: Row(
-                children: <Widget>[
-                  Flexible(child: Text(p.label)),
-                  const SizedBox(width: 8),
-                  PermissionRiskChip(risk: p.risk, compact: true),
-                ],
-              ),
+              title: Text(p.label),
               subtitle: Text(
                 p.description,
                 style: theme.textTheme.bodySmall?.copyWith(
@@ -591,9 +539,7 @@ class _SystemSettingsHint extends StatelessWidget {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-              '这一项还需要 Android 的系统权限。你在这里允许之后，'
-              '系统会再问一次；如果之前拒绝过且勾了「不再询问」，'
-              '就只能去「应用管理 → 权限」里跳转系统设置打开。',
+              '这一项还需要 Android 的系统权限，允许后系统会再问一次。',
               style: theme.textTheme.bodySmall?.copyWith(
                 color: scheme.onSurfaceVariant,
               ),

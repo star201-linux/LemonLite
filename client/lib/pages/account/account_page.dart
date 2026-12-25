@@ -474,7 +474,7 @@ class _LoggedInViewState extends State<_LoggedInView> {
             ListTile(
               leading: Icon(Icons.phonelink_erase, color: scheme.error),
               title: Text('退出所有设备', style: TextStyle(color: scheme.error)),
-              subtitle: const Text('怀疑账号被盗时使用'),
+              subtitle: const Text('所有设备上的登录都会失效'),
               onTap: () => _logout(context, all: true),
             ),
           ]),
@@ -484,7 +484,7 @@ class _LoggedInViewState extends State<_LoggedInView> {
             ListTile(
               leading: Icon(Icons.delete_forever, color: scheme.error),
               title: Text('注销账号', style: TextStyle(color: scheme.error)),
-              subtitle: const Text('冷静期内可撤销，到期后数据不可恢复'),
+              subtitle: const Text('冷静期内可撤销'),
               onTap: () =>
                   Navigator.of(context).push(DeleteAccountPage.route()),
             ),
@@ -494,8 +494,8 @@ class _LoggedInViewState extends State<_LoggedInView> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 24),
             child: Text(
-              '登录状态保存在本机。退出登录会同时通知服务器撤销这台设备的凭证，'
-              '即使凭证被复制走也会立刻失效。',
+              '登录状态保存在本机。',
+
               style: Theme.of(
                 context,
               ).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant),
@@ -796,7 +796,7 @@ class _LoginPageState extends State<LoginPage> {
                       validator: (String? v) {
                         if (!_codeRequired) return null;
                         final String s = (v ?? '').trim();
-                        if (s.isEmpty) return '请先获取邮箱验证码';
+                        if (s.isEmpty) return '邮箱验证码为空';
                         if (!RegExp(r'^\d{4,8}$').hasMatch(s)) return '验证码是纯数字';
                         return null;
                       },

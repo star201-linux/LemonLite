@@ -20,7 +20,6 @@ import '../home/widgets/app_icon.dart';
 import '../miniapp/miniapp_host.dart';
 import '../miniapp/miniapp_installer.dart';
 import '../permissions/permission_prompt.dart';
-import '../permissions/widgets/permission_chips.dart';
 import '../../theme/loading.dart';
 
 class AppDetailPage extends StatefulWidget {
@@ -797,18 +796,7 @@ class _PermissionSummary extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: <Widget>[
-                      Row(
-                        children: <Widget>[
-                          Flexible(
-                            child: Text(
-                              p.label,
-                              style: theme.textTheme.bodyMedium,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          PermissionRiskChip(risk: p.risk, compact: true),
-                        ],
-                      ),
+                      Text(p.label, style: theme.textTheme.bodyMedium),
                       Text(
                         p.description,
                         style: theme.textTheme.bodySmall?.copyWith(
@@ -823,7 +811,7 @@ class _PermissionSummary extends StatelessWidget {
           ),
         if (declared.isNotEmpty)
           Text(
-            '打开时会请你一次性确认这些权限。',
+            '打开时会一次性确认这些权限。',
             style: theme.textTheme.bodySmall?.copyWith(
               color: scheme.onSurfaceVariant,
             ),
@@ -843,8 +831,7 @@ class _PermissionSummary extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    '声明里的 ${retired.join("、")} 现在已不需要授权'
-                    '（Android 本来也不禁止应用调整这些），仍然可以正常使用。',
+                    '声明里的 ${retired.join("、")} 现在已不需要授权，仍然可以正常使用。',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: scheme.onSurfaceVariant,
                     ),

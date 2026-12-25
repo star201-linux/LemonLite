@@ -170,9 +170,7 @@ class BackgroundAppsPage extends StatelessWidget {
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
           child: Text(
-            '「后台运行」是进程内保活：页面不会重新加载，JS 定时器会继续跑，'
-            '但它不是前台服务 —— 系统内存紧张时仍可能回收整个进程。'
-            '需要长期驻留的能力（下载、播放）应该由小程序自己说明，而不是依赖框架兜底。',
+            '「后台运行」是进程内保活：页面不会重新加载，JS 定时器会继续跑。',
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
               color: scheme.onSurfaceVariant,
             ),
@@ -187,7 +185,7 @@ class BackgroundAppsPage extends StatelessWidget {
       context: context,
       builder: (BuildContext ctx) => AlertDialog(
         title: const Text('关闭全部小程序？'),
-        content: Text('将销毁 $count 个正在运行的小程序页面，未保存的页面状态会丢失。'),
+        content: Text('将关闭 $count 个正在运行的小程序页面。'),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),

@@ -106,7 +106,7 @@ class _DeleteAccountPageState extends State<DeleteAccountPage> {
         title: Text(immediate ? '账号已删除' : '注销申请已提交'),
         content: Text(
           immediate
-              ? '这个账号和它的数据已经删除，无法恢复。'
+              ? '这个账号和它的数据已经删除。'
               : '账号将在 ${deletion.daysLeft} 天后（${_shortDate(deletion.scheduledAt)}）删除。\n\n'
                     '在这之前，账号页顶部会显示「已申请注销」，点一下就能撤销。',
         ),
@@ -148,12 +148,12 @@ class _DeleteAccountPageState extends State<DeleteAccountPage> {
                   Row(
                     children: <Widget>[
                       Icon(
-                        Icons.warning_amber_rounded,
+                        Icons.info_outline,
                         color: scheme.onErrorContainer,
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        '这是一次不可逆的操作',
+                        '注销说明',
                         style: Theme.of(context).textTheme.titleSmall?.copyWith(
                           color: scheme.onErrorContainer,
                         ),
@@ -163,7 +163,7 @@ class _DeleteAccountPageState extends State<DeleteAccountPage> {
                   const SizedBox(height: 10),
                   Text(
                     _delayDays == 0
-                        ? '提交后账号会立刻被删除，没有反悔的余地。'
+                        ? '提交后账号会立刻被删除。'
                         : '提交后账号会进入 $_delayDays 天冷静期，'
                               '到期自动删除。期间重新登录可以撤销。',
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -186,7 +186,7 @@ class _DeleteAccountPageState extends State<DeleteAccountPage> {
           ),
 
           const SizedBox(height: 20),
-          Text('会被删除的内容', style: Theme.of(context).textTheme.titleSmall),
+          Text('删除内容', style: Theme.of(context).textTheme.titleSmall),
           const SizedBox(height: 8),
           const _Bullet('账号信息：用户名、邮箱、头像、注册记录'),
           const _Bullet('服务器上的私有数据（userdata 目录）'),
@@ -211,7 +211,7 @@ class _DeleteAccountPageState extends State<DeleteAccountPage> {
               labelText: '当前密码',
               prefixIcon: const Icon(Icons.lock_outline),
               border: const OutlineInputBorder(),
-              helperText: name.isEmpty ? '证明是本人操作' : '确认要注销「$name」',
+              helperText: name.isEmpty ? '输入账号密码' : '「$name」的密码',
               suffixIcon: IconButton(
                 tooltip: _obscure ? '显示密码' : '隐藏密码',
                 icon: Icon(
@@ -231,7 +231,7 @@ class _DeleteAccountPageState extends State<DeleteAccountPage> {
             contentPadding: EdgeInsets.zero,
             controlAffinity: ListTileControlAffinity.leading,
             title: Text(
-              '我已了解注销后数据无法恢复',
+              '我已确认注销账号',
               style: Theme.of(context).textTheme.bodyMedium,
             ),
           ),

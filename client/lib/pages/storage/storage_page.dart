@@ -331,8 +331,7 @@ class _StoragePageState extends State<StoragePage> {
         title: const Text('清理全部应用数据？'),
         content: Text(
           '将删除 ${data.usages.length} 个应用的键值存储与两个文件目录'
-          '（共 ${formatBytes(data.totalBytes)}）。'
-          '权限授权不会被重置。此操作不可撤销。',
+          '（共 ${formatBytes(data.totalBytes)}）。',
         ),
         actions: <Widget>[
           TextButton(
@@ -592,7 +591,7 @@ class _MiniappDataPageState extends State<MiniappDataPage> {
         ]),
 
         // ---------------- 危险操作 ----------------
-        _section(context, '危险操作', <Widget>[
+        _section(context, '清理与移除', <Widget>[
           ListTile(
             leading: Icon(Icons.delete_forever_outlined, color: scheme.error),
             title: Text('清除全部数据', style: TextStyle(color: scheme.error)),

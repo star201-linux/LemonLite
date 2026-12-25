@@ -179,7 +179,7 @@ class _MiniappWindowPageState extends State<MiniappWindowPage>
           await MiniappPackageService.instance.installed(widget.args.appId);
       if (!mounted) return;
       if (pkg == null) {
-        setState(() => _error = '本机没有安装「${widget.args.title}」，请先在轻柠里安装它。');
+        setState(() => _error = '本机没有安装「${widget.args.title}」。');
         return;
       }
       _pkg = pkg;

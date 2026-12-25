@@ -74,15 +74,15 @@ class _AppManageDetailPageState extends State<AppManageDetailPage> {
         );
     switch (result) {
       case MiniappShortcutResult.requested:
-        AppTheme.showToast('已请求添加到桌面，请在系统弹窗里确认');
+        AppTheme.showToast('已请求添加到桌面');
       case MiniappShortcutResult.updated:
         AppTheme.showToast('桌面快捷方式已更新');
       case MiniappShortcutResult.pinned:
         AppTheme.showToast('「$name」已经在桌面上了');
       case MiniappShortcutResult.unsupported:
-        AppTheme.showToast('当前桌面不支持固定快捷方式', isError: true);
+        return;
       case MiniappShortcutResult.failed:
-        AppTheme.showToast('创建快捷方式失败，请稍后再试', isError: true);
+        AppTheme.showToast('创建快捷方式失败', isError: true);
     }
     await _loadShortcut();
   }
@@ -113,9 +113,10 @@ class _AppManageDetailPageState extends State<AppManageDetailPage> {
         padding: const EdgeInsets.only(bottom: 32),
         children: <Widget>[
           _header(context, app, name),
-          _section(context, '快捷方式', <Widget>[
-            _shortcutTile(context, name),
-          ]),
+          if (_shortcut != MiniappShortcutState.unsupported)
+            _section(context, '快捷方式', <Widget>[
+              _shortcutTile(context, name),
+            ]),
           _section(context, '权限', <Widget>[
             ListTile(
               leading: const Icon(Icons.verified_user_outlined),
@@ -182,29 +183,25 @@ class _AppManageDetailPageState extends State<AppManageDetailPage> {
   Widget _shortcutTile(BuildContext context, String name) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final MiniappShortcutState? state = _shortcut;
-    final bool unsupported = state == MiniappShortcutState.unsupported;
+    if (state == MiniappShortcutState.unsupported) {
+      return const SizedBox.shrink();
+    }
     final bool pinned = state == MiniappShortcutState.pinned;
     final String subtitle = switch (state) {
-      null => '正在检查桌面是否支持…',
-      MiniappShortcutState.unsupported => '当前桌面不支持固定快捷方式',
+      null => '正在检查…',
+      MiniappShortcutState.unsupported => '',
       MiniappShortcutState.pinned => '已在桌面：点按可更新名称与图标',
       MiniappShortcutState.available => '像普通应用一样，从桌面直接打开它',
     };
 
     return ListTile(
-      leading: Icon(
-        Icons.add_to_home_screen_outlined,
-        color: unsupported ? Theme.of(context).disabledColor : null,
-      ),
+      leading: const Icon(Icons.add_to_home_screen_outlined),
       title: const Text('在桌面创建快捷方式'),
       subtitle: Text(subtitle),
       trailing: pinned
           ? Icon(Icons.check_circle, color: scheme.primary)
-          : unsupported
-          ? null
           : const Icon(Icons.chevron_right),
-      enabled: !unsupported,
-      onTap: unsupported ? null : () => _createShortcut(name),
+      onTap: () => _createShortcut(name),
     );
   }
 
@@ -285,7 +282,7 @@ class _AppManageDetailPageState extends State<AppManageDetailPage> {
                 onChanged: (bool? value) =>
                     setInner(() => clearData = value ?? false),
                 title: const Text('同时清除它的数据'),
-                subtitle: const Text('键值存储与两个文件目录都会被删掉，不可恢复'),
+                subtitle: const Text('键值存储与两个文件目录都会被删掉'),
               ),
             ],
           ),

@@ -30,7 +30,7 @@ class PersonalizationPage extends StatelessWidget {
               subtitle: Text(
                 theme.dynamicColorAvailable
                     ? '使用系统壁纸色生成整套 MD3 配色'
-                    : '当前设备不支持（需要 Android 12+ 且系统提供壁纸色）',
+                    : '需要 Android 12+ 且系统提供壁纸色',
               ),
               value: theme.useDynamicColor && theme.dynamicColorAvailable,
               onChanged: theme.dynamicColorAvailable

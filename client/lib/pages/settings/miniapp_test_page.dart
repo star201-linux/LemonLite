@@ -267,8 +267,8 @@ class _MiniappTestPageState extends State<MiniappTestPage> {
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
             child: Text(
-              '注意：Android 9+ 默认禁止明文 HTTP。release 包只能开 https 地址；'
-              '要连局域网里的 http 服务，请用 debug 包（生成脚本已为 debug 放开明文）。',
+              'Android 9+ 默认禁止明文 HTTP。release 包只能开 https 地址；'
+              '连局域网里的 http 服务要用 debug 包（生成脚本已为 debug 放开明文）。',
               style: textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
             ),
           ),

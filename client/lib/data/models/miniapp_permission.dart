@@ -2,16 +2,7 @@
 import 'package:flutter/material.dart';
 
 /// 权限风险等级。只用于 UI 分级展示，不参与授权判定。
-enum PermissionRisk {
-  normal('常规', '影响面小，一般不需要特别关注'),
-  sensitive('敏感', '会访问用户的隐私数据'),
-  dangerous('高风险', '能读写沙箱之外的文件，会产生持久副作用');
-
-  const PermissionRisk(this.label, this.description);
-
-  final String label;
-  final String description;
-}
+enum PermissionRisk { normal, sensitive, dangerous }
 
 /// 权限分组（管理器里的分节标题）
 enum PermissionGroup {
@@ -20,7 +11,7 @@ enum PermissionGroup {
   sensors('传感器'),
   input('输入与振动'),
   connectivity('连接与近场'),
-  identity('身份与安全'),
+  identity('身份'),
   storage('文件与剪贴板'),
   system('系统与设备');
 
@@ -377,7 +368,7 @@ enum MiniappPermission {
     label: 'MIDI 设备',
     description:
         '网页通过 navigator.requestMIDIAccess() 与电子乐器（MIDI 键盘、合成器）通信。'
-        '发送系统专用消息（SysEx）风险更高，Chromium 会单独再确认一次。',
+        '发送系统专用消息（SysEx）时 Chromium 会单独再确认一次。',
     webApi: 'Web MIDI API',
     group: PermissionGroup.input,
     risk: PermissionRisk.sensitive,
@@ -403,7 +394,7 @@ enum MiniappPermission {
     label: 'USB 设备',
     description:
         '网页通过 navigator.usb.requestDevice() 与 Arduino 开发板、USB 外设通信。'
-        '每次连接都要用户从系统列表里挑设备，宿主不会拿到整块 USB 总线的通行证。',
+        '每次连接都要用户从系统列表里挑设备。',
     webApi: 'WebUSB API',
     group: PermissionGroup.connectivity,
     risk: PermissionRisk.sensitive,
@@ -449,13 +440,13 @@ enum MiniappPermission {
     runtimePermissions: <String>[],
   ),
 
-  // ------------------------------------------------------------- 身份与安全
+  // ------------------------------------------------------------------ 身份
   webauthn(
     id: 'webauthn',
-    label: '生物识别与安全密钥',
+    label: '生物识别与密钥',
     description:
         '网页通过 navigator.credentials.create() / get()（WebAuthn）调用指纹、'
-        '面容或外接安全密钥完成无密码登录。每次验证都由系统弹框确认。',
+        '面容或外接密钥完成无密码登录。',
     webApi: 'Web Authentication API',
     group: PermissionGroup.identity,
     risk: PermissionRisk.sensitive,
@@ -467,8 +458,7 @@ enum MiniappPermission {
     id: 'clipboard',
     label: '剪贴板',
     description:
-        '网页通过 navigator.clipboard 读写剪贴板。'
-        '读剪贴板可能拿到你刚复制的密码、验证码，所以列为敏感项。',
+        '网页通过 navigator.clipboard 读写剪贴板。',
     webApi: 'Async Clipboard API',
     group: PermissionGroup.storage,
     risk: PermissionRisk.sensitive,

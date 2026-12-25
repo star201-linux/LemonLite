@@ -105,9 +105,9 @@ class _BundlesPageState extends State<BundlesPage> {
       await _showText(
         '这个包读不出来',
         _isPlugin
-            ? '请导入插件 ZIP：需要包含 ${BundleManifest.manifestFileName}，'
+            ? '插件 ZIP 需要包含 ${BundleManifest.manifestFileName}，'
                   '且 type = "plugin"、声明 platforms（支持的平台）。'
-            : '请确认它是 LemonLite 模块包：一个 .zip（内含 '
+            : '需要 LemonLite 模块包：一个 .zip（内含 '
                   '${BundleManifest.manifestFileName}）或单个 '
                   '${BundleManifest.manifestFileName}。',
       );
@@ -231,8 +231,7 @@ class _BundlesPageState extends State<BundlesPage> {
                     ? '插件不往页面注入任何代码：它给宿主增加一项能力，'
                           '所有小程序都能用；只在这台设备支持的平台上启用。'
                     : '模块的脚本会注入到匹配的小程序页面里运行。'
-                          '它声明的 API 由宿主已有能力组合而成，'
-                          '不会获得宿主之外的能力。请只导入可信文件。',
+                          '它声明的 API 由宿主已有能力组合而成。',
                 style: Theme.of(
                   context,
                 ).textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
@@ -455,7 +454,7 @@ class _BundlesPageState extends State<BundlesPage> {
       lines.addAll(<String>[
         '支持平台: ${manifest.platforms.isEmpty ? '全平台' : manifest.platforms.join('、')}',
         '当前设备: ${PluginService.currentPlatformId}'
-            '${PluginService.platformMatches(manifest) ? '（支持）' : '（不支持，已跳过）'}',
+            '${PluginService.platformMatches(manifest) ? '（支持）' : '（已跳过）'}',
         '声明能力: ${manifest.capabilities.isEmpty ? '无' : manifest.capabilities.join('、')}',
         '注入页面: 无（插件不注入代码）',
       ]);
