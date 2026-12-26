@@ -31,34 +31,46 @@ android {
         versionName = flutter.versionName
     }
 
-    // ---- 正式签名 ----
+    // ---- 签名 ----
     //
-    // 凭据从 android/key.properties 读（该文件不入库，见 .gitignore）。
-    // 缺失时**回落到 debug 签名**，保证 `flutter build apk` 在没配密钥的
-    // 机器上也能跑通（只是不能上架）。
+    // 优先级：
+    //   1) key.properties（正式签名，CI Secrets 写入，不入库）
+    //   2) 仓库里的测试 keystore client/android/app/lemonlite-test.keystore
+    //      （口令固定，保证 CI 打的包可覆盖安装）
+    //   3) debug 签名（兜底，本机随手构建也能跑通）
     val keystoreProperties = Properties()
     val keystoreFile = rootProject.file("key.properties")
     if (keystoreFile.exists()) {
         keystoreFile.inputStream().use { keystoreProperties.load(it) }
     }
+    val testKeystoreFile = file("lemonlite-test.keystore")
+    val useFormal = keystoreFile.exists()
+    val useTest = !useFormal && testKeystoreFile.exists()
 
     signingConfigs {
-        if (keystoreFile.exists()) {
+        if (useFormal) {
             create("release") {
                 keyAlias = keystoreProperties.getProperty("keyAlias")
                 keyPassword = keystoreProperties.getProperty("keyPassword")
                 storeFile = file(keystoreProperties.getProperty("storeFile"))
                 storePassword = keystoreProperties.getProperty("storePassword")
             }
+        } else if (useTest) {
+            create("release") {
+                keyAlias = "lemonlite"
+                keyPassword = "lemonlite_test"
+                storeFile = testKeystoreFile
+                storePassword = "lemonlite_test"
+            }
         }
     }
 
     buildTypes {
         release {
-            signingConfig = if (keystoreFile.exists()) {
-                signingConfigs.getByName("release")
-            } else {
-                signingConfigs.getByName("debug")
+            signingConfig = when {
+                useFormal -> signingConfigs.getByName("release")
+                useTest -> signingConfigs.getByName("release")
+                else -> signingConfigs.getByName("debug")
             }
         }
     }

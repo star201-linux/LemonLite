@@ -12,3 +12,5 @@ GeneratedPluginRegistrant.java
 key.properties
 **/*.keystore
 **/*.jks
+# 测试签名 keystore 入库（CI 固定用它，保证可覆盖安装；测试口令在仓库里可见，正式签名走 Secrets）
+!app/lemonlite-test.keystore
